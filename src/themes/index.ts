@@ -22,6 +22,14 @@ export interface SegmentColor {
   fg: string;
 }
 
+/**
+ * The rate-limit segment carries one colour nobody else has: the daily budget's warning.
+ * Optional — left out, it is chosen from the segment's own background (renderer.ts:DAILY_WARN).
+ */
+export interface RateLimitColor extends SegmentColor {
+  /** The daily budget's warning colour: an overspent day or a negative reserve. */
+  dailyWarn?: string;
+}
 
 export interface ColorTheme {
   directory: SegmentColor;
@@ -31,7 +39,7 @@ export interface ColorTheme {
   block: SegmentColor;
   today: SegmentColor;
   week?: SegmentColor;
-  rateLimit?: SegmentColor;
+  rateLimit?: RateLimitColor;
   tmux: SegmentColor;
   context: SegmentColor;
   metrics: SegmentColor;
@@ -57,6 +65,10 @@ export interface PowerlineColors {
   weekFg?: string;
   rateLimitBg?: string;
   rateLimitFg?: string;
+  /** The segment background as HEX, not as an escape: the warning colour is picked from its
+   * brightness, and an ANSI string cannot be measured for that. */
+  rateLimitBgHex?: string;
+  rateDailyWarnHex?: string;
   tmuxBg: string;
   tmuxFg: string;
   contextBg: string;

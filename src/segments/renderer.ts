@@ -4,7 +4,20 @@ import type { PowerlineColors } from "../themes";
 import type { PowerlineConfig } from "../config/loader";
 import type { BlockInfo } from "./block";
 import { homedir } from "node:os";
+import {
+  getColorSupport,
+  isLightBackground,
+  hexToAnsi,
+  hexTo256Ansi,
+  hexToBasicAnsi,
+} from "../utils/colors";
 
+
+/** The daily budget's warning colour — the one colour the segment carries, shown only when the day
+ * or the reserve is overspent. Light: 4.7:1 on the sky blue the light theme
+ * gives this segment, 7.3:1 on cream; dark: 5.4:1 on #2d2d2d. Override with
+ * colors.custom.rateLimit.dailyWarn. */
+const DAILY_WARN = { onDark: "#f0883e", onLight: "#8a3300" };
 
 /** The two rate-limit windows the API reports on. Their length is the only thing that separates
  * them, so both go through the same rendering. */
@@ -108,6 +121,8 @@ export interface RateLimitSegmentConfig extends SegmentConfig {
   show7d?: boolean;
   show7dSonnet?: boolean;
   showTimeRemaining?: boolean;
+  /** Today's share of a seventh of the week, and the reserve in days of that norm. */
+  showDailyBudget?: boolean;
 }
 
 export interface VersionSegmentConfig extends SegmentConfig {}
@@ -134,6 +149,7 @@ import {
   formatDuration,
   formatLimitTime,
 } from "../utils/formatters";
+import { formatDailyBudget } from "../utils/daily-budget";
 import { getBudgetStatus } from "../utils/budget";
 import type {
   UsageInfo,
@@ -177,6 +193,7 @@ export interface PowerlineSymbols {
   version: string;
   rate_limit_5h: string;
   rate_limit_7d: string;
+  rate_limit_day: string;
 }
 
 export interface SegmentData {
@@ -746,7 +763,35 @@ export class SegmentRenderer {
       });
     }
 
+    if (config?.showDailyBudget && rateLimitInfo.daily) {
+      const day = formatDailyBudget(rateLimitInfo.daily);
+      const segFg = colors.rateLimitFg || colors.modelFg;
+      const light = isLightBackground(colors.rateLimitBgHex);
+      const warn = colors.rateDailyWarnHex || (light ? DAILY_WARN.onLight : DAILY_WARN.onDark);
+      const today = day.todayOver ? this.colorize(day.today, warn, segFg) : day.today;
+      const reserve = day.reserveOver ? this.colorize(day.reserve, warn, segFg) : day.reserve;
+      segments.push({
+        text: `${this.symbols.rate_limit_day} ${today} ${reserve}`,
+        bgColor: colors.rateLimitBg || colors.modelBg,
+        fgColor: colors.rateLimitFg || colors.modelFg,
+      });
+    }
+
     return segments;
+  }
+
+  /** One part of a segment in its own colour, through the same colorSupport fork as the line. */
+  private colorize(text: string, hex: string, segFg: string): string {
+    const colorMode = this.config.display.colorCompatibility || "auto";
+    const colorSupport = colorMode === "auto" ? getColorSupport() : colorMode;
+    if (colorSupport === "none") return text;
+    const toAnsi =
+      colorSupport === "ansi"
+        ? hexToBasicAnsi
+        : colorSupport === "ansi256"
+          ? hexTo256Ansi
+          : hexToAnsi;
+    return `${toAnsi(hex, false)}${text}${segFg}`;
   }
 
   private getDisplayDirectoryName(
