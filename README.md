@@ -101,22 +101,20 @@ In your `claude-powerline.json`, inside a line's `segments`:
 ```
 
 Colours for the segment are set like any other, under `colors.custom.rateLimit`, which also takes
-the two optional pace colours and the daily budget's warning colour:
+the daily budget's optional warning colour:
 
 ```json
 {
   "rateLimit": {
     "bg": "#fff1c2",
     "fg": "#7d4e00",
-    "paceUnder": "#1a7f37",
-    "paceOver": "#cf222e",
     "dailyWarn": "#8a3300"
   }
 }
 ```
 
-Left out, they are chosen from the background's brightness — the digit's whole job is to differ
-from its surroundings, and that only works if it is readable against them.
+Left out, it is chosen from the background's brightness: a warning has to stand out from the
+segment, and that only works if it is readable against it.
 
 ## Fork status
 

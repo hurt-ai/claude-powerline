@@ -23,13 +23,10 @@ export interface SegmentColor {
 }
 
 /**
- * The rate-limit segment carries two colours nobody else has: the pace digit's, which must
- * differ from its surroundings to be read at all. Both are optional — left out, the pair is
- * chosen from the segment's own background (see renderer.ts:pacePalette).
+ * The rate-limit segment carries one colour nobody else has: the daily budget's warning.
+ * Optional — left out, it is chosen from the segment's own background (renderer.ts:DAILY_WARN).
  */
 export interface RateLimitColor extends SegmentColor {
-  paceUnder?: string;
-  paceOver?: string;
   /** The daily budget's warning colour: an overspent day or a negative reserve. */
   dailyWarn?: string;
 }
@@ -68,11 +65,9 @@ export interface PowerlineColors {
   weekFg?: string;
   rateLimitBg?: string;
   rateLimitFg?: string;
-  /** The segment background as HEX, not as an escape: the pace palette is picked from its
+  /** The segment background as HEX, not as an escape: the warning colour is picked from its
    * brightness, and an ANSI string cannot be measured for that. */
   rateLimitBgHex?: string;
-  ratePaceUnderHex?: string;
-  ratePaceOverHex?: string;
   rateDailyWarnHex?: string;
   tmuxBg: string;
   tmuxFg: string;

@@ -12,15 +12,9 @@ import {
   hexToBasicAnsi,
 } from "../utils/colors";
 
-/** The pace digit's two palettes. Which one is used follows the segment's background, because a
- * pastel green that reads on a dark bar is invisible on a light one — measured at ~1.4:1 against
- * the cream #fff1c2 that a light theme puts under this segment. Either colour can be overridden
- * per theme through colors.custom.rateLimit.paceUnder / .paceOver. */
-const PACE_ON_DARK = { under: "#a6e3a1", over: "#f38ba8" };
-const PACE_ON_LIGHT = { under: "#1a7f37", over: "#cf222e" };
 
-/** The daily budget's warning is orange, not the pace's red: an overspent DAY is a different alarm
- * from an overspent WEEK, and the two sit side by side. Light: 4.7:1 on the sky blue the light theme
+/** The daily budget's warning colour — the one colour the segment carries, shown only when the day
+ * or the reserve is overspent. Light: 4.7:1 on the sky blue the light theme
  * gives this segment, 7.3:1 on cream; dark: 5.4:1 on #2d2d2d. Override with
  * colors.custom.rateLimit.dailyWarn. */
 const DAILY_WARN = { onDark: "#f0883e", onLight: "#8a3300" };
@@ -153,7 +147,6 @@ import {
   formatTokenBreakdown,
   formatTimeSince,
   formatDuration,
-  formatPace,
   formatLimitTime,
 } from "../utils/formatters";
 import { formatDailyBudget } from "../utils/daily-budget";
@@ -727,7 +720,6 @@ export class SegmentRenderer {
     const show5h = config?.show5h !== false;
     const show7d = config?.show7d !== false;
     const showTime = config?.showTimeRemaining !== false;
-    const segFg = colors.rateLimitFg || colors.modelFg;
 
     // Both windows are the same segment with a different length; only that length differs.
     const windows: Array<{
@@ -757,13 +749,11 @@ export class SegmentRenderer {
       if (!w.shown || w.utilization === null) continue;
 
       const pct = Math.round(w.utilization);
-      const pace = formatPace(w.utilization, w.resetsAt, w.windowMs);
       const time = showTime
         ? formatLimitTime(w.utilization, w.resetsAt, w.windowMs)
         : null;
 
       const parts = [`${w.symbol} ${pct}%`];
-      if (pace) parts.push(this.colorizePace(pace, segFg, colors));
       if (time) parts.push(time);
 
       segments.push({
@@ -775,12 +765,11 @@ export class SegmentRenderer {
 
     if (config?.showDailyBudget && rateLimitInfo.daily) {
       const day = formatDailyBudget(rateLimitInfo.daily);
+      const segFg = colors.rateLimitFg || colors.modelFg;
       const light = isLightBackground(colors.rateLimitBgHex);
       const warn = colors.rateDailyWarnHex || (light ? DAILY_WARN.onLight : DAILY_WARN.onDark);
-      const under =
-        colors.ratePaceUnderHex || (light ? PACE_ON_LIGHT.under : PACE_ON_DARK.under);
       const today = day.todayOver ? this.colorize(day.today, warn, segFg) : day.today;
-      const reserve = this.colorize(day.reserve, day.reserveOver ? warn : under, segFg);
+      const reserve = day.reserveOver ? this.colorize(day.reserve, warn, segFg) : day.reserve;
       segments.push({
         text: `${this.symbols.rate_limit_day} ${today} ${reserve}`,
         bgColor: colors.rateLimitBg || colors.modelBg,
@@ -803,54 +792,6 @@ export class SegmentRenderer {
           ? hexTo256Ansi
           : hexToAnsi;
     return `${toAnsi(hex, false)}${text}${segFg}`;
-  }
-
-  /**
-   * The pace digit is the only part of a segment that carries a colour of its own.
-   *
-   * The value it returns to is `segFg` VERBATIM, never a re-conversion of it. Fields of
-   * PowerlineColors are ALREADY ANSI strings — powerline.ts builds them through hexToAnsi
-   * before the renderer ever sees them. Feeding one back in parses "\x1b[38;2;125;78;0m" as a
-   * hex triple: `parseInt("[3", 16)` is NaN, and out comes `\x1b[38;2;NaN;8;2m`, which the
-   * terminal cannot read and prints as text. That also widened the line, because stripAnsi
-   * only removes `ESC[<digits and ;>m` and a sequence with letters in it counts as visible
-   * characters. Caught on screen 2026-08-26, across all three accounts at once.
-   *
-   * The colour comes through the same colorSupport fork as the rest of the line (the idiom is
-   * powerline.ts:formatSegment): a truecolor escape on a terminal that cannot read one is the
-   * same garbage by another route. Where there is no colour at all the digit stays plain — a
-   * single escape in an otherwise escape-free line is worse than no colour.
-   *
-   * The ARROW decides, not the sign. Below PACE_MIN_ELAPSED formatPace returns the gap
-   * without an arrow, and exactly on the line `delta = 0` renders as `↓`. Reading the sign
-   * would colour the first case and mis-colour the second.
-   */
-  private colorizePace(
-    pace: string,
-    segFg: string,
-    colors: PowerlineColors
-  ): string {
-    const base = isLightBackground(colors.rateLimitBgHex)
-      ? PACE_ON_LIGHT
-      : PACE_ON_DARK;
-    const over = colors.ratePaceOverHex || base.over;
-    const under = colors.ratePaceUnderHex || base.under;
-
-    const hex = pace.includes("↑") ? over : pace.includes("↓") ? under : null;
-    if (!hex) return pace;
-
-    const colorMode = this.config.display.colorCompatibility || "auto";
-    const colorSupport = colorMode === "auto" ? getColorSupport() : colorMode;
-    if (colorSupport === "none") return pace;
-
-    const toAnsi =
-      colorSupport === "ansi"
-        ? hexToBasicAnsi
-        : colorSupport === "ansi256"
-          ? hexTo256Ansi
-          : hexToAnsi;
-
-    return `${toAnsi(hex, false)}${pace}${segFg}`;
   }
 
   private getDisplayDirectoryName(

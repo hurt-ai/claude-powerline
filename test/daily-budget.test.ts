@@ -133,7 +133,6 @@ describe("the daily budget in the rate-limit segment", () => {
   });
   const dayText = (segs: Array<{ text: string }>) => segs.map((s) => s.text).join(" | ");
   const WARN_ON_DARK = "240;136;62"; // #f0883e
-  const UNDER_ON_DARK = "166;227;161"; // #a6e3a1
 
   it("is absent unless asked for", () => {
     const segs = renderer.renderRateLimit(info(63, 2), colors, { enabled: true } as any);
@@ -152,9 +151,9 @@ describe("the daily budget in the rate-limit segment", () => {
     expect(text).toContain(`${WARN_ON_DARK}m-1.3d`);
   });
 
-  it("keeps a day within the norm in the segment colour and a reserve in green", () => {
+  it("keeps a day and a reserve within the norm in the segment colour", () => {
     const text = dayText(renderer.renderRateLimit(info(63, 2), colors, { enabled: true, showDailyBudget: true } as any));
-    expect(text).not.toContain(`${WARN_ON_DARK}m63%`);
-    expect(text).toContain(`${UNDER_ON_DARK}m+2.0d`);
+    expect(text).toContain("63% +2.0d");
+    expect(text).not.toContain("\x1b");
   });
 });
