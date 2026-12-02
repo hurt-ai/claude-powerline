@@ -174,7 +174,7 @@ export class PowerlineRenderer {
       : null;
 
     const rateLimitInfo = this.needsSegmentInfo("rateLimit")
-      ? await this.rateLimitProvider.getRateLimitInfo()
+      ? await this.rateLimitProvider.getRateLimitInfo(hookData)
       : null;
 
     const contextInfo = this.needsSegmentInfo("context")

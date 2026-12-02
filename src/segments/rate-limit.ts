@@ -1,6 +1,7 @@
 import { getCredentials } from "../utils/credentials";
 import { debug } from "../utils/logger";
 import { CacheManager } from "../utils/cache";
+import type { ClaudeHookData } from "../utils/claude";
 
 const API_TIMEOUT_MS = 5000;
 
@@ -50,10 +51,40 @@ let cachedLimits: UsageLimits | null = null;
 let cacheTimestamp = 0;
 const CACHE_TTL_MS = 60000; // 60 seconds
 
+function windowFromEngine(
+  w: { used_percentage?: unknown; resets_at?: unknown } | undefined
+): UsageLimits["five_hour"] {
+  if (!w || typeof w.used_percentage !== "number") return null;
+  const resetsAt =
+    typeof w.resets_at === "number" ? new Date(w.resets_at * 1000).toISOString() : null;
+  return { utilization: w.used_percentage, resets_at: resetsAt };
+}
+
+/** Limits as Claude Code reports them on stdin (resets_at in epoch seconds); null when absent. */
+export function limitsFromHookData(hookData: ClaudeHookData | undefined): UsageLimits | null {
+  const rl = hookData?.rate_limits;
+  if (!rl) return null;
+  const five_hour = windowFromEngine(rl.five_hour);
+  const seven_day = windowFromEngine(rl.seven_day);
+  if (!five_hour && !seven_day) return null;
+  return { five_hour, seven_day, seven_day_sonnet: null };
+}
+
 export class RateLimitProvider {
-  async getRateLimitInfo(): Promise<RateLimitInfo> {
+  async getRateLimitInfo(hookData?: ClaudeHookData): Promise<RateLimitInfo> {
     try {
-      const limits = await this.fetchUsageLimits();
+      const fromEngine = limitsFromHookData(hookData);
+      if (fromEngine) {
+        cachedLimits = fromEngine;
+        cacheTimestamp = Date.now();
+        await CacheManager.setUsageCache(
+          CACHE_TYPE,
+          { limits: fromEngine, fetchedAt: cacheTimestamp } satisfies CachedRateLimits,
+          cacheTimestamp
+        );
+        debug("Rate limits taken from engine input, no usage request");
+      }
+      const limits = fromEngine ?? (await this.fetchUsageLimits());
 
       if (!limits) {
         return {
@@ -147,7 +178,7 @@ export class RateLimitProvider {
         return stale;
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as Partial<UsageLimits>;
 
       const limits: UsageLimits = {
         five_hour: data.five_hour ?? null,
